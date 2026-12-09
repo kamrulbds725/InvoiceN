@@ -238,6 +238,7 @@ class InvoiceController extends Controller
         // Since we are uploading a file, we can't use getJsonInput. We must use $_POST and $_FILES
 
         $to = $_POST['to'] ?? '';
+        $ccInput = $_POST['cc'] ?? '';
         $subject = $_POST['subject'] ?? 'Invoice';
         $message = $_POST['message'] ?? '';
         $invoiceId = $_POST['invoice_id'] ?? null; // Optional, for logging/status update
@@ -245,6 +246,20 @@ class InvoiceController extends Controller
         if (empty($to)) {
             $this->jsonResponse(['error' => 'Recipient email is required'], 400);
             return;
+        }
+
+        if (!is_string($ccInput)) {
+            $this->jsonResponse(['error' => 'CC must contain comma-separated email addresses'], 400);
+            return;
+        }
+
+        $ccInput = trim($ccInput);
+        $cc = $ccInput === '' ? [] : array_map('trim', explode(',', $ccInput));
+        foreach ($cc as $address) {
+            if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                $this->jsonResponse(['error' => 'Enter a valid email address for each CC recipient'], 400);
+                return;
+            }
         }
 
         $mailService = new MailService($this->conn, $this->userId);
@@ -260,7 +275,7 @@ class InvoiceController extends Controller
         }
 
         try {
-            $result = $mailService->send($to, $subject, $message, $attachmentPath, $attachmentName);
+            $result = $mailService->send($to, $subject, $message, $attachmentPath, $attachmentName, $cc);
 
             if ($result === false) {
                 throw new Exception("Mail delivery failed (server returned false)");

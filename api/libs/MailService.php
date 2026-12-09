@@ -22,17 +22,17 @@ class MailService
         $this->settings = $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    public function send($to, $subject, $message, $attachmentPath = null, $attachmentName = 'invoice.pdf')
+    public function send($to, $subject, $message, $attachmentPath = null, $attachmentName = 'invoice.pdf', array $cc = [])
     {
         if (!$this->settings) {
             throw new Exception("Settings not found");
         }
 
         // Always use SMTP
-        return $this->sendSMTP($to, $subject, $message, $attachmentPath, $attachmentName);
+        return $this->sendSMTP($to, $subject, $message, $attachmentPath, $attachmentName, $cc);
     }
 
-    private function sendSMTP($to, $subject, $message, $attachmentPath, $attachmentName)
+    private function sendSMTP($to, $subject, $message, $attachmentPath, $attachmentName, array $cc)
     {
         $host = $this->settings['smtp_host'];
         $port = $this->settings['smtp_port'];
@@ -92,12 +92,18 @@ class MailService
 
         $this->sendCommand($connection, "MAIL FROM: <$fromEmail>");
         $this->sendCommand($connection, "RCPT TO: <$to>");
+        foreach ($cc as $address) {
+            $this->sendCommand($connection, "RCPT TO: <$address>");
+        }
         $this->sendCommand($connection, "DATA");
 
         // Headers
         $boundary = md5(uniqid(time()));
         $headers = "From: \"$fromName\" <$fromEmail>\r\n";
         $headers .= "To: $to\r\n";
+        if ($cc) {
+            $headers .= 'Cc: ' . implode(', ', $cc) . "\r\n";
+        }
         $headers .= "Subject: $subject\r\n";
         $headers .= "MIME-Version: 1.0\r\n";
         $headers .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n";

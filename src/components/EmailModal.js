@@ -21,6 +21,12 @@ export function renderEmailModal(invoice, client) {
             </div>
 
             <div class="form-group" style="margin-bottom: var(--spacing-md);">
+                <label class="form-label" for="invoiceEmailCc">CC (optional)</label>
+                <input type="email" class="form-input" id="invoiceEmailCc" name="cc" multiple
+                    placeholder="Comma-separated email addresses">
+            </div>
+
+            <div class="form-group" style="margin-bottom: var(--spacing-md);">
                 <label class="form-label">Subject</label>
                 <input type="text" class="form-input" name="subject" value="${isPaid ? 'Receipt for Invoice' : 'Invoice'} #${invoice.invoice_number} from" required>
             </div>
@@ -120,6 +126,7 @@ window.handleSendEmail = async function (event) {
         const formData = new FormData();
         formData.append('invoice_id', invoiceData.id);
         formData.append('to', form.to.value);
+        formData.append('cc', form.cc.value);
         formData.append('subject', form.subject.value);
         formData.append('message', form.message.value);
         formData.append('pdf', pdfBlob, `Invoice_${invoiceData.invoice_number || invoiceData.invoiceNumber}.pdf`);
