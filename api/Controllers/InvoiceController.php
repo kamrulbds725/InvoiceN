@@ -79,6 +79,25 @@ class InvoiceController extends Controller
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    private function ensureInvoiceColumns()
+    {
+        $existing = $this->conn->query("SHOW COLUMNS FROM invoices")->fetchAll(PDO::FETCH_COLUMN);
+        $columns = ['show_due_date' => 'TINYINT(1) NOT NULL DEFAULT 1', 'item_note' => 'TEXT'];
+        foreach ($columns as $name => $definition) {
+            if (in_array($name, $existing, true)) {
+                continue;
+            }
+            try {
+                $this->conn->exec("ALTER TABLE invoices ADD $name $definition");
+            } catch (PDOException $migrationError) {
+                // Another request may have added the column concurrently.
+                if ($migrationError->getCode() !== '42S21') {
+                    throw $migrationError;
+                }
+            }
+        }
+    }
+
     private function create()
     {
         $data = $this->getJsonInput();
@@ -89,14 +108,15 @@ class InvoiceController extends Controller
         }
 
         try {
+            $this->ensureInvoiceColumns();
             $this->conn->beginTransaction();
 
             $stmt = $this->conn->prepare("
                 INSERT INTO invoices (
-                    user_id, client_id, date, due_date, status, notes, 
+                    user_id, client_id, date, due_date, show_due_date, status, notes, item_note,
                     subtotal, tax, discount, total, invoice_number, invoice_prefix
                 ) VALUES (
-                    :user_id, :client_id, :date, :due_date, :status, :notes, 
+                    :user_id, :client_id, :date, :due_date, :show_due_date, :status, :notes, :item_note,
                     :subtotal, :tax, :discount, :total, :invoice_number, :invoice_prefix
                 )
             ");
@@ -106,7 +126,9 @@ class InvoiceController extends Controller
                 ':client_id' => $data['clientId'],
                 ':date' => $data['date'],
                 ':due_date' => $data['dueDate'],
+                ':show_due_date' => (int) ($data['showDueDate'] ?? true),
                 ':status' => $data['status'],
+                ':item_note' => $data['itemNote'] ?? null,
                 ':notes' => $data['notes'],
                 ':subtotal' => $data['subtotal'],
                 ':tax' => $data['tax'],
@@ -126,7 +148,9 @@ class InvoiceController extends Controller
             $this->jsonResponse(['id' => $invoiceId, 'message' => 'Invoice created']);
 
         } catch (Exception $e) {
-            $this->conn->rollBack();
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
             $this->jsonResponse(['error' => $e->getMessage()], 500);
         }
     }
@@ -136,6 +160,7 @@ class InvoiceController extends Controller
         $data = $this->getJsonInput();
 
         try {
+            $this->ensureInvoiceColumns();
             $this->conn->beginTransaction();
 
             // Verify ownership and get existing data
@@ -149,8 +174,8 @@ class InvoiceController extends Controller
 
             $stmt = $this->conn->prepare("
                 UPDATE invoices SET 
-                    client_id = :client_id, date = :date, due_date = :due_date, 
-                    status = :status, notes = :notes, 
+                    client_id = :client_id, date = :date, due_date = :due_date, show_due_date = COALESCE(:show_due_date, show_due_date),
+                    status = :status, notes = :notes, item_note = COALESCE(:item_note, item_note),
                     subtotal = :subtotal, tax = :tax, discount = :discount, total = :total,
                     invoice_number = :invoice_number,
                     tax_rate = :tax_rate, currency = :currency
@@ -160,8 +185,10 @@ class InvoiceController extends Controller
             $stmt->execute([
                 ':client_id' => isset($data['clientId']) ? $data['clientId'] : $existingInvoice['client_id'],
                 ':date' => isset($data['date']) ? $data['date'] : $existingInvoice['date'],
+                ':show_due_date' => isset($data['showDueDate']) ? (int) $data['showDueDate'] : null,
                 ':due_date' => isset($data['dueDate']) ? $data['dueDate'] : $existingInvoice['due_date'],
                 ':status' => isset($data['status']) ? $data['status'] : $existingInvoice['status'],
+                ':item_note' => $data['itemNote'] ?? null,
                 ':notes' => isset($data['notes']) ? $data['notes'] : $existingInvoice['notes'],
                 ':subtotal' => isset($data['subtotal']) ? $data['subtotal'] : $existingInvoice['subtotal'],
                 ':tax' => isset($data['tax']) ? $data['tax'] : $existingInvoice['tax'],
@@ -189,7 +216,9 @@ class InvoiceController extends Controller
             $this->jsonResponse(['message' => 'Invoice updated']);
 
         } catch (Exception $e) {
-            $this->conn->rollBack();
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
             $this->jsonResponse(['error' => $e->getMessage()], 500);
         }
     }

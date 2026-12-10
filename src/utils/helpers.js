@@ -132,6 +132,11 @@ export function validatePhone(phone) {
 }
 
 // Check if Invoice is Overdue
+export function shouldShowDueDate(invoice) {
+    const value = invoice.show_due_date ?? invoice.showDueDate ?? true;
+    return value !== false && value !== 0 && value !== '0';
+}
+
 export function isOverdue(dueDate, status) {
     if (status.toLowerCase() === 'paid') return false;
 

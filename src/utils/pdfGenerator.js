@@ -1,7 +1,7 @@
 // PDF Generator using jsPDF
 
 import { SettingsStore } from '../data/store.js';
-import { formatCurrency, formatDate } from './helpers.js';
+import { shouldShowDueDate, formatCurrency, formatDate } from './helpers.js';
 import { Toast } from '../components/Toast.js';
 
 export async function generatePDF(invoice, client, returnDoc = false) {
@@ -88,13 +88,14 @@ async function createPDFDoc(invoice, client) {
         invoiceNumber: invoice.invoice_number || invoice.invoiceNumber || 'DRAFT',
         date: invoice.date || new Date(),
         dueDate: invoice.due_date || invoice.dueDate || new Date(),
-        showDueDate: (invoice.show_due_date !== undefined ? invoice.show_due_date : invoice.showDueDate) !== false,
+        showDueDate: shouldShowDueDate(invoice),
         status: invoice.status || 'draft',
         items: Array.isArray(invoice.items) ? invoice.items : [],
         subtotal: invoice.subtotal || 0,
         tax: invoice.tax || 0,
         discount: invoice.discount || 0,
         total: invoice.total || 0,
+        itemNote: (invoice.item_note ?? invoice.itemNote ?? '').trim(),
         notes: invoice.notes || ''
     };
 
@@ -243,6 +244,15 @@ async function createPDFDoc(invoice, client) {
     // Line Items Table
     yPos += 10;
 
+    const contentBottom = doc.internal.pageSize.getHeight() - margin - 7;
+    function ensureSpace(height) {
+        if (yPos + height > contentBottom) {
+            doc.addPage();
+            yPos = margin;
+        }
+    }
+
+    ensureSpace(18);
     // Table Header
     doc.setFillColor(...primaryColor);
     doc.rect(margin, yPos, pageWidth - 2 * margin, 8, 'F');
@@ -263,6 +273,7 @@ async function createPDFDoc(invoice, client) {
 
     safeInvoice.items.forEach((item, index) => {
         const rowHeight = 10;
+        ensureSpace(rowHeight);
 
         // Alternate row background
         if (index % 2 === 0) {
@@ -290,6 +301,16 @@ async function createPDFDoc(invoice, client) {
         yPos += rowHeight;
     });
 
+    if (safeInvoice.itemNote) {
+        yPos += 5;
+        for (const line of doc.splitTextToSize(safeInvoice.itemNote, pageWidth - 2 * margin)) {
+            ensureSpace(5);
+            doc.text(line, margin, yPos);
+            yPos += 5;
+        }
+    }
+
+    ensureSpace(30);
     // Totals Section
     yPos += 5;
     const totalsX = pageWidth - margin - 60;
@@ -322,6 +343,7 @@ async function createPDFDoc(invoice, client) {
 
     // Notes Section
     if (safeInvoice.notes) {
+        ensureSpace(26);
         yPos += 15;
         doc.setFontSize(10);
         doc.setTextColor(...textColor);
@@ -332,7 +354,11 @@ async function createPDFDoc(invoice, client) {
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(...lightGray);
         const splitNotes = doc.splitTextToSize(safeInvoice.notes, pageWidth - 2 * margin);
-        doc.text(splitNotes, margin, yPos);
+        for (const line of splitNotes) {
+            ensureSpace(5);
+            doc.text(line, margin, yPos);
+            yPos += 5;
+        }
     }
 
     // Footer

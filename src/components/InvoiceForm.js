@@ -6,7 +6,7 @@ import { showQuickCreate } from './QuickCreateModal.js';
 import { renderClientFormQuick } from './ClientForm.js';
 import { renderProductFormQuick } from './ProductForm.js';
 import { Toast } from './Toast.js';
-import { formatCurrency, formatDateInput, generateInvoiceNumber, calculateInvoiceTotal, generateId, getCurrencySymbol, sanitizeHTML } from '../utils/helpers.js';
+import { shouldShowDueDate, formatCurrency, formatDateInput, generateInvoiceNumber, calculateInvoiceTotal, generateId, getCurrencySymbol, sanitizeHTML } from '../utils/helpers.js';
 
 export function renderInvoiceForm(invoice = null, clients = [], products = []) {
     const isEdit = invoice !== null;
@@ -27,7 +27,7 @@ export function renderInvoiceForm(invoice = null, clients = [], products = []) {
     const clientId = invoiceData.client_id || invoiceData.clientId || '';
     const invoiceNumber = invoiceData.invoice_number || invoiceData.invoiceNumber || '';
     const dueDate = invoiceData.due_date || invoiceData.dueDate || '';
-    const showDueDate = invoiceData.show_due_date !== undefined ? invoiceData.show_due_date : (invoiceData.showDueDate !== false);
+    const showDueDate = shouldShowDueDate(invoiceData);
 
     return `
         <form id="invoiceForm" onsubmit="window.handleInvoiceSubmit(event, ${isEdit ? `'${invoice.id}'` : 'null'})">
@@ -102,6 +102,12 @@ export function renderInvoiceForm(invoice = null, clients = [], products = []) {
                 </div>
             </div>
             
+            <div class="form-group">
+                <label class="form-label" for="itemNote">Item note (optional)</label>
+                <textarea class="form-textarea" id="itemNote" name="itemNote" rows="2"
+                    placeholder="Add a note below the items on this invoice">${sanitizeHTML(invoiceData.item_note ?? invoiceData.itemNote ?? '')}</textarea>
+            </div>
+
             <!-- Discount -->
             <div class="form-group">
                 <label class="form-label">Discount Amount</label>
@@ -304,6 +310,7 @@ window.handleInvoiceSubmit = async function (event, invoiceId) {
             tax: totals.tax,
             discount: totals.discount,
             total: totals.total,
+            itemNote: formData.get('itemNote'),
             notes: formData.get('notes'),
             invoicePrefix: settings.invoicePrefix // pass prefix too just in case
         };

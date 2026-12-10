@@ -151,6 +151,8 @@ try {
         client_id INT,
         date DATE NOT NULL,
         due_date DATE,
+        show_due_date TINYINT(1) NOT NULL DEFAULT 1,
+        item_note TEXT,
         status VARCHAR(50) DEFAULT 'draft',
         notes TEXT,
         subtotal DECIMAL(10, 2) DEFAULT 0,

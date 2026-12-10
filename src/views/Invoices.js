@@ -1,7 +1,7 @@
 // Invoices View
 
 import { InvoiceStore, ClientStore, ProductStore, SettingsStore } from '../data/store.js';
-import { formatCurrency, formatDate, isOverdue, sanitizeHTML } from '../utils/helpers.js';
+import { shouldShowDueDate, formatCurrency, formatDate, isOverdue, sanitizeHTML } from '../utils/helpers.js';
 import { showModal, hideModal, showConfirm } from '../components/Modal.js';
 import { Toast } from '../components/Toast.js';
 import { renderInvoiceForm } from '../components/InvoiceForm.js';
@@ -239,7 +239,7 @@ function renderInvoicesTable(invoices) {
                                 <td data-label="Invoice #" style="font-weight: 600; color: var(--color-text-primary);">${invoiceNum}</td>
                                 <td data-label="Client">${sanitizeHTML(client.name)}</td>
                                 <td data-label="Date">${formatDate(invoice.date)}</td>
-                                <td data-label="Due Date">${formatDate(dueDate)}</td>
+                                <td data-label="Due Date">${shouldShowDueDate(invoice) ? formatDate(dueDate) : '—'}</td>
                                 <td data-label="Amount" style="font-weight: 600;">${formatCurrency(invoice.total)}</td>
                                 <td data-label="Status">
                                     <span class="badge badge-${overdueClass}">
